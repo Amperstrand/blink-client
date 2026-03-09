@@ -8,7 +8,7 @@ directories:
   - path: . # Copy this folder out to ..
     git:
       url: https://github.com/blinkbitcoin/concourse-shared.git
-      ref: e148ff581e32014d274e447347744a241882837e
+      ref: 80bbdce1977bc101af566e58d8dbf8d5e2fe975b
     includePaths:
     - shared/actions/*
     excludePaths:
@@ -23,7 +23,7 @@ directories:
   - path: .
     git:
       url: https://github.com/blinkbitcoin/concourse-shared.git
-      ref: e148ff581e32014d274e447347744a241882837e
+      ref: 80bbdce1977bc101af566e58d8dbf8d5e2fe975b
     includePaths:
     - shared/ci/**/*
     excludePaths:
@@ -38,7 +38,7 @@ directories:
   - path: .
     git:
       url: https://github.com/blinkbitcoin/concourse-shared.git
-      ref: e148ff581e32014d274e447347744a241882837e
+      ref: 80bbdce1977bc101af566e58d8dbf8d5e2fe975b
     includePaths:
     - shared/bin/**/*
     excludePaths:

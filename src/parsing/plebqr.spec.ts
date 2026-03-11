@@ -657,8 +657,7 @@ describe("detectThaiPromptPayQR", () => {
     })
 
     test("Thai QR with amount extracts amount", () => {
-      // Thai QR with amount - NOTE: the source code regex is greedy and captures
-      // extra digits from subsequent tags, so the amount is not correctly extracted
+      // Thai QR with amount (tag 54: 540510000 = 100.00 THB)
       const thaiQRWithAmount =
         "00020101021129370016A0000006770101110113006663758806753037645405100005802TH6304ABCD"
       const result = detectThaiPromptPayQR(thaiQRWithAmount)
@@ -666,9 +665,7 @@ describe("detectThaiPromptPayQR", () => {
       expect(result.isThaiPromptPay).toBe(true)
       if (result.isThaiPromptPay) {
         expect(result.promptPayId).toBe("0066637588067")
-        // The regex captures 100005802 instead of 10000 due to greedy matching
-        // This is a known limitation of the current implementation
-        expect(result.amount).toBe(1000058.02)
+        expect(result.amount).toBe(100) // 100.00 THB
       }
     })
     test("Thai QR with lowercase AID still detects", () => {

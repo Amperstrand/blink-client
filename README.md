@@ -31,6 +31,8 @@ const { valid, paymentType, amount } = parsePaymentDestination({
 
 Thai PromptPay QR code support allows Blink users to pay Thai merchants who display PromptPay QR codes. The plebqr service acts as a bridge between Lightning and Thailand's PromptPay payment network.
 
+**Known Limitation:** Only works when the QR includes an amount (tag 54). QRs without amount return `valid: false, missingAmount: true` because Blink wallet doesn't support fiat-denominated input ("Enter amount in THB").
+
 **Enable the feature:**
 
 ```js
@@ -42,9 +44,13 @@ const result = parsePaymentDestination({
 })
 
 if (result.paymentType === "plebqr") {
-  console.log("Thai PromptPay QR detected")
-  console.log("PromptPay ID:", result.promptPayId)
-  console.log("Amount (THB):", result.fiatAmount)
+  if (result.valid) {
+    console.log("Thai PromptPay QR detected")
+    console.log("PromptPay ID:", result.promptPayId)
+    console.log("Amount (THB):", result.fiatAmount)
+  } else if (result.missingAmount) {
+    console.log("QR lacks amount - not supported")
+  }
 }
 ```
 
@@ -72,15 +78,9 @@ const finalOrder = await client.pollOrder({
   onStatusChange: (status) => console.log("Status:", status),
 })
 
-// Confirm payment received
+// Confirm payment received (optional)
 await client.confirmOrder(order.id, order.key)
 ```
-
-destination: "username or invoice or bitcoin address",
-network: "mainnet", // or signet or regtest
-})
-
-````
 
 ## Test
 
@@ -88,7 +88,7 @@ Test with Jest framework:
 
 ```bash
 pnpm test
-````
+```
 
 ## Build
 

@@ -1078,12 +1078,16 @@ describe("parsePaymentDestination QR Input with Merchant Priority", () => {
 })
 
 describe("Thai PromptPay QR detection (experimental)", () => {
-  const thaiQR =
+  // QR WITH amount (tag 54: 540510000 = 100.00 THB)
+  const thaiQRWithAmount =
+    "00020101021129370016A0000006770101110113006663758806753037645405100005802TH6304ABCD"
+  // QR WITHOUT amount (no tag 54)
+  const thaiQRWithoutAmount =
     "00020101021129370016A0000006770101110113006663758806753037645802TH63041069"
 
-  it("classifies Thai PromptPay QR as plebqr type when enabled", () => {
+  it("classifies Thai PromptPay QR as plebqr type when enabled (with amount)", () => {
     const result = parsePaymentDestination({
-      destination: thaiQR,
+      destination: thaiQRWithAmount,
       network: "mainnet",
       lnAddressDomains: [],
       enablePlebqr: true,
@@ -1092,13 +1096,30 @@ describe("Thai PromptPay QR detection (experimental)", () => {
       expect.objectContaining({
         valid: true,
         paymentType: PaymentType.Plebqr,
+        fiatAmount: 100,
+      }),
+    )
+  })
+
+  it("returns valid=false when QR lacks amount (wallet can't prompt for THB)", () => {
+    const result = parsePaymentDestination({
+      destination: thaiQRWithoutAmount,
+      network: "mainnet",
+      lnAddressDomains: [],
+      enablePlebqr: true,
+    }) as PlebqrPaymentDestination
+    expect(result).toEqual(
+      expect.objectContaining({
+        valid: false,
+        paymentType: PaymentType.Plebqr,
+        missingAmount: true,
       }),
     )
   })
 
   it("extracts promptPayId from Thai QR", () => {
     const result = parsePaymentDestination({
-      destination: thaiQR,
+      destination: thaiQRWithAmount,
       network: "mainnet",
       lnAddressDomains: [],
       enablePlebqr: true,
@@ -1111,7 +1132,7 @@ describe("Thai PromptPay QR detection (experimental)", () => {
     const networks: Network[] = ["mainnet", "signet", "regtest"]
     networks.forEach((network) => {
       const result = parsePaymentDestination({
-        destination: thaiQR,
+        destination: thaiQRWithAmount,
         network,
         lnAddressDomains: [],
         enablePlebqr: true,
@@ -1121,7 +1142,7 @@ describe("Thai PromptPay QR detection (experimental)", () => {
   })
 
   it("is case-insensitive for AID", () => {
-    const lowercaseQR = thaiQR.replace("A000000677", "a000000677")
+    const lowercaseQR = thaiQRWithAmount.replace("A000000677", "a000000677")
     const result = parsePaymentDestination({
       destination: lowercaseQR,
       network: "mainnet",
@@ -1156,7 +1177,7 @@ describe("Thai PromptPay QR detection (experimental)", () => {
   it("requires enablePlebqr option to detect Thai QR (disabled by default)", () => {
     // Without enablePlebqr, Thai QR should NOT be detected as Plebqr
     const result = parsePaymentDestination({
-      destination: thaiQR,
+      destination: thaiQRWithAmount,
       network: "mainnet",
       lnAddressDomains: [],
       // enablePlebqr defaults to false

@@ -156,9 +156,14 @@ export function detectThaiPromptPayQR(input: string): ThaiPromptPayResult {
   }
 
   // Tag 54 contains transaction amount (optional)
+  // EMVCo TLV: tag (54) + length (2 digits) + value (length digits)
   const tag54Match = input.match(/54(\d{2})(\d+)/)
-  const amount = tag54Match ? parseFloat(tag54Match[2]) / 100 : undefined
-
+  let amount: number | undefined
+  if (tag54Match) {
+    const length = parseInt(tag54Match[1], 10)
+    const valueStr = tag54Match[2].substring(0, length) // Only take 'length' digits
+    amount = parseFloat(valueStr) / 100
+  }
   if (!promptPayId) {
     return { isThaiPromptPay: false }
   }
@@ -176,6 +181,39 @@ const DEFAULT_POLLING_INTERVAL_MS = 3000
 const DEFAULT_POLLING_TIMEOUT_MS = 600_000 // 10 minutes
 const DEFAULT_FEE_OPTION: PlebqrFeeOption = "priority"
 const API_VERSION = "5"
+
+/**
+ * PLEBQR WORKFLOW (Simplified for Wallet Integration)
+ *
+ * Unlike traditional Lightning where success = invoice paid,
+ * plebqr is a bridge: Lightning ↔ Thai Baht (PromptPay).
+ *
+ * ⚠️ KNOWN LIMITATION:
+ *   Only works when QR includes amount (tag 54 present).
+ *   Most PromptPay QRs DO include amounts for merchant payments.
+ *   QRs without amount require fiat-denominated UI ("Enter THB"),
+ *   which Blink wallet doesn't support. Returns valid=false if amount missing.
+ *
+ * Flow:
+ *   1. User scans Thai PromptPay QR (with amount)
+ *   2. parsePaymentDestination() returns { valid: true, fiatAmount }
+ *   3. Wallet calls createOrder() → receives bolt11 invoice
+ *   4. User pays Lightning invoice
+ *   5. Wallet polls until FIAT_PAID
+ *   6. Done!
+ *
+ * Comparison:
+ *   Standard Lightning:  pay invoice → done
+ *   plebqr:             pay invoice → wait for fiat → done
+ *
+ * The confirmOrder()/disputeOrder() methods exist for users who want
+ * to explicitly confirm fiat receipt, but wallets can treat FIAT_PAID
+ * as success. This matches MoneyBadger's "3-line solution".
+ *
+ * Fee options:
+ *   - "standard": Lower fee, may take longer for exchanger to claim
+ *   - "priority": Higher fee, faster exchanger response (default)
+ */
 
 export interface PollOrderOptions {
   orderId: string

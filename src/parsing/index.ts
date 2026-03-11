@@ -197,14 +197,23 @@ export type IntraledgerPaymentDestination =
       handle: string
     }
 
-export type PlebqrPaymentDestination = {
-  valid: true
-  paymentType: typeof PaymentType.Plebqr
-  rawQr: string
-  promptPayId: string
-  fiatCurrency: "THB"
-  fiatAmount?: number
-}
+export type PlebqrPaymentDestination =
+  | {
+      valid: true
+      paymentType: typeof PaymentType.Plebqr
+      rawQr: string
+      promptPayId: string
+      fiatCurrency: "THB"
+      fiatAmount: number // Required for valid=true
+    }
+  | {
+      valid: false
+      paymentType: typeof PaymentType.Plebqr
+      rawQr: string
+      promptPayId: string
+      fiatCurrency: "THB"
+      missingAmount: true // QR lacks amount, wallet can't proceed
+    }
 
 export type ParsedPaymentDestination =
   | UnknownPaymentDestination
@@ -706,13 +715,24 @@ export const parsePaymentDestination = ({
   if (enablePlebqr) {
     const thaiQRResult = detectThaiPromptPayQR(destination)
     if (thaiQRResult.isThaiPromptPay) {
+      // QR must include amount - wallet doesn't support fiat-denominated input
+      if (thaiQRResult.amount === undefined) {
+        return {
+          valid: false,
+          paymentType: PaymentType.Plebqr,
+          rawQr: destination,
+          promptPayId: thaiQRResult.promptPayId,
+          fiatCurrency: "THB",
+          missingAmount: true,
+        }
+      }
       return {
         valid: true,
         paymentType: PaymentType.Plebqr,
         rawQr: destination,
         promptPayId: thaiQRResult.promptPayId,
         fiatCurrency: "THB",
-        ...(thaiQRResult.amount !== undefined && { fiatAmount: thaiQRResult.amount }),
+        fiatAmount: thaiQRResult.amount,
       }
     }
   }

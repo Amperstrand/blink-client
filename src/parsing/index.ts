@@ -7,6 +7,7 @@ import * as ecc from "@bitcoinerlab/secp256k1"
 
 import type { Network, InputSource } from "./types"
 import { convertMerchantQRToLightningAddress } from "./merchants"
+import { detectThaiPromptPayQR } from "./plebqr"
 
 bitcoinjs.initEccLib(ecc)
 
@@ -83,6 +84,7 @@ export const PaymentType = {
   Lnurl: "lnurl",
   NullInput: "nullInput",
   Unified: "unified",
+  Plebqr: "plebqr",
   Unknown: "unknown",
 } as const
 
@@ -195,6 +197,15 @@ export type IntraledgerPaymentDestination =
       handle: string
     }
 
+export type PlebqrPaymentDestination = {
+  valid: true
+  paymentType: typeof PaymentType.Plebqr
+  rawQr: string
+  promptPayId: string
+  fiatCurrency: "THB"
+  fiatAmount?: number
+}
+
 export type ParsedPaymentDestination =
   | UnknownPaymentDestination
   | NullInputPaymentDestination
@@ -202,6 +213,7 @@ export type ParsedPaymentDestination =
   | LightningPaymentDestination
   | OnchainPaymentDestination
   | IntraledgerPaymentDestination
+  | PlebqrPaymentDestination
 
 export const lightningInvoiceHasExpired = (
   payReq: bolt11.PaymentRequestObject,
@@ -259,6 +271,8 @@ type ParsePaymentDestinationArgs = {
   lnAddressDomains: string[]
   inputSource?: InputSource
   displayCurrency?: string
+  /** Enable experimental Thai PromptPay QR detection via plebqr. Default: false */
+  enablePlebqr?: boolean
 }
 
 const getLNParam = (data: string): string | null => {
@@ -681,9 +695,26 @@ export const parsePaymentDestination = ({
   lnAddressDomains,
   inputSource = "manual",
   displayCurrency,
+  enablePlebqr = false,
 }: ParsePaymentDestinationArgs): ParsedPaymentDestination => {
   if (!destination) {
     return { paymentType: PaymentType.NullInput }
+  }
+
+  // Check for Thai PromptPay QR BEFORE merchant detection (experimental feature)
+  // Must be explicitly enabled via enablePlebqr option
+  if (enablePlebqr) {
+    const thaiQRResult = detectThaiPromptPayQR(destination)
+    if (thaiQRResult.isThaiPromptPay) {
+      return {
+        valid: true,
+        paymentType: PaymentType.Plebqr,
+        rawQr: destination,
+        promptPayId: thaiQRResult.promptPayId,
+        fiatCurrency: "THB",
+        ...(thaiQRResult.amount !== undefined && { fiatAmount: thaiQRResult.amount }),
+      }
+    }
   }
 
   const { protocol, destinationWithoutProtocol } = getProtocolAndData(destination)
@@ -726,3 +757,6 @@ export const parsePaymentDestination = ({
 
   return { paymentType: PaymentType.Unknown, valid: false }
 }
+
+// Re-export all plebqr types and functions
+export * from "./plebqr"

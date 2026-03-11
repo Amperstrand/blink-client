@@ -23,13 +23,72 @@ const { valid, paymentType, amount } = parsePaymentDestination({
 })
 ```
 
+### Experimental Features
+
+#### Thai PromptPay QR Support (plebqr)
+
+> ⚠️ **Experimental**: This feature is disabled by default and may change in future versions.
+
+Thai PromptPay QR code support allows Blink users to pay Thai merchants who display PromptPay QR codes. The plebqr service acts as a bridge between Lightning and Thailand's PromptPay payment network.
+
+**Enable the feature:**
+
+```js
+const result = parsePaymentDestination({
+  destination: "00020101021129370016A00000067701011101130066637588067...",
+  network: "mainnet",
+  lnAddressDomains: [],
+  enablePlebqr: true, // Enable experimental Thai QR detection
+})
+
+if (result.paymentType === "plebqr") {
+  console.log("Thai PromptPay QR detected")
+  console.log("PromptPay ID:", result.promptPayId)
+  console.log("Amount (THB):", result.fiatAmount)
+}
+```
+
+**API Client for order creation:**
+
+```js
+import { createPlebqrClient } from "@blinkbitcoin/blink-client"
+
+const client = createPlebqrClient({
+  defaultFeeOption: "priority", // or "standard"
+})
+
+// Create order
+const order = await client.createOrder({
+  qr: thaiQRString,
+  fiatAmountCents: 100, // 1 THB
+  refundLightningAddress: "user@blink.sv",
+  exchangePriority: "priority",
+})
+
+// Poll for status changes
+const finalOrder = await client.pollOrder({
+  orderId: order.id,
+  orderKey: order.key,
+  onStatusChange: (status) => console.log("Status:", status),
+})
+
+// Confirm payment received
+await client.confirmOrder(order.id, order.key)
+```
+
+destination: "username or invoice or bitcoin address",
+network: "mainnet", // or signet or regtest
+})
+
+````
+
 ## Test
 
 Test with Jest framework:
 
 ```bash
 pnpm test
-```
+````
 
 ## Build
 

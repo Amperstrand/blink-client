@@ -416,3 +416,16 @@ describe("strictUriEncode", () => {
     expect(strictUriEncode("hello!测试")).toBe("hello%21%E6%B5%8B%E8%AF%95")
   })
 })
+
+describe("Thai PromptPay QR negative tests", () => {
+  const thaiQR =
+    "00020101021129370016A0000006770101110113006663758806753037645802TH63041069"
+
+  it("returns null for Thai PromptPay QR", () => {
+    const result = convertMerchantQRToLightningAddress({
+      qrContent: thaiQR,
+      network: "mainnet",
+    })
+    expect(result).toBeNull()
+  })
+})

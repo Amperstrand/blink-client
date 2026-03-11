@@ -5,6 +5,7 @@ import {
   OnchainPaymentDestination,
   parsePaymentDestination,
   PaymentType,
+  PlebqrPaymentDestination,
 } from "."
 
 import type { Network } from "./types"
@@ -1073,5 +1074,93 @@ describe("parsePaymentDestination QR Input with Merchant Priority", () => {
         isMerchant: false,
       }),
     )
+  })
+})
+
+describe("Thai PromptPay QR detection (experimental)", () => {
+  const thaiQR =
+    "00020101021129370016A0000006770101110113006663758806753037645802TH63041069"
+
+  it("classifies Thai PromptPay QR as plebqr type when enabled", () => {
+    const result = parsePaymentDestination({
+      destination: thaiQR,
+      network: "mainnet",
+      lnAddressDomains: [],
+      enablePlebqr: true,
+    })
+    expect(result).toEqual(
+      expect.objectContaining({
+        valid: true,
+        paymentType: PaymentType.Plebqr,
+      }),
+    )
+  })
+
+  it("extracts promptPayId from Thai QR", () => {
+    const result = parsePaymentDestination({
+      destination: thaiQR,
+      network: "mainnet",
+      lnAddressDomains: [],
+      enablePlebqr: true,
+    }) as PlebqrPaymentDestination
+    expect(result.promptPayId).toBe("0066637588067")
+    expect(result.fiatCurrency).toBe("THB")
+  })
+
+  it("works on all networks (network-agnostic)", () => {
+    const networks: Network[] = ["mainnet", "signet", "regtest"]
+    networks.forEach((network) => {
+      const result = parsePaymentDestination({
+        destination: thaiQR,
+        network,
+        lnAddressDomains: [],
+        enablePlebqr: true,
+      })
+      expect(result.paymentType).toBe(PaymentType.Plebqr)
+    })
+  })
+
+  it("is case-insensitive for AID", () => {
+    const lowercaseQR = thaiQR.replace("A000000677", "a000000677")
+    const result = parsePaymentDestination({
+      destination: lowercaseQR,
+      network: "mainnet",
+      lnAddressDomains: [],
+      enablePlebqr: true,
+    })
+    expect(result.paymentType).toBe(PaymentType.Plebqr)
+  })
+
+  it("does NOT match SA merchant QR (falls through to lnurl)", () => {
+    const saMerchantQR =
+      "00020126260008za.co.mp0110248723666427530023za.co.electrum.picknpay0122ydgKJviKSomaVw0297RaZw5303710540571.406304CE9C"
+    const result = parsePaymentDestination({
+      destination: saMerchantQR,
+      network: "mainnet",
+      lnAddressDomains: [],
+      enablePlebqr: true,
+    })
+    expect(result.paymentType).toBe(PaymentType.Lnurl)
+  })
+
+  it("does NOT match lightning invoice (uses existing lnInvoice constant)", () => {
+    const result = parsePaymentDestination({
+      destination: lnInvoice,
+      network: "mainnet",
+      lnAddressDomains: [],
+      enablePlebqr: true,
+    })
+    expect(result.paymentType).toBe(PaymentType.Lightning)
+  })
+
+  it("requires enablePlebqr option to detect Thai QR (disabled by default)", () => {
+    // Without enablePlebqr, Thai QR should NOT be detected as Plebqr
+    const result = parsePaymentDestination({
+      destination: thaiQR,
+      network: "mainnet",
+      lnAddressDomains: [],
+      // enablePlebqr defaults to false
+    })
+    expect(result.paymentType).not.toBe(PaymentType.Plebqr)
   })
 })
